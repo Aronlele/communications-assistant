@@ -4,7 +4,7 @@
 
 原生 macOS Telegram 通讯工作台：多账号同时连接、消息提醒、本地聊天归档，以及用户明确配置的自动回复。
 
-当前发布 **即讯 0.7.0 测试版（构建 19）**：修复点击闪烁、空结果布局跳动、旧搜索覆盖和重复刷新，增加归档范围与类型筛选、任务最近检查解释、备份校验和恢复帮助。保留已有账号、多任务、归档及发送账本，数据库仍为 schema 5。260 项 Python、95 项原生检查及隔离验收通过；真实升级结果见[验收记录](design/acceptance.md)。按用户要求不启动 72 小时观察，长期稳定性未验证。源码：[Aronlele/communications-assistant](https://github.com/Aronlele/communications-assistant)。下载：[0.7.0 测试版](https://github.com/Aronlele/communications-assistant/releases/tag/v0.7.0)。展示页：[在线查看](https://aronlele.github.io/communications-assistant/)，源码位于 `docs/`；见[发布说明](RELEASING.md)。公开下载无需 GitHub 登录。
+当前发布 **即讯 0.7.1 测试版（构建 20）**：修复自定义提取模板对字母数字编号及带方头括号关键词的兼容。可通过 `【{keyword}】` 明确只提取括号内回复，普通占位符仍保留原行为。保留多账号、多任务、提醒、归档及发送账本，数据库仍为 schema 5。264 项 Python、95 项原生检查和打包引擎验收通过；本机升级恢复另见[验收记录](design/acceptance.md)。不启动 72 小时观察，长期稳定性未验证。源码：[Aronlele/communications-assistant](https://github.com/Aronlele/communications-assistant)。下载：[0.7.1 测试版](https://github.com/Aronlele/communications-assistant/releases/tag/v0.7.1)。展示页：[在线查看](https://aronlele.github.io/communications-assistant/)，源码位于 `docs/`；见[发布说明](RELEASING.md)。公开下载无需 GitHub 登录。
 
 ## 安装与使用
 
@@ -37,7 +37,7 @@
 
 重启或身份恢复后，需要分别确认账号，再在恢复向导核对并恢复选中的原已开启任务；不补发重启前的旧提示。睡眠、合盖、退出和断网期间不能实时执行。业务备份可选密码加密，不含登录会话、API 或代理密码；升级回退副本包含登录会话，仅存本机。
 
-260 项 Python 回归、95 项原生状态检查、隔离界面及打包引擎验收通过；验证实际 PKG 载荷、权限和临时签名。真实升级单独记录；本轮不启动 72 小时观察，详见[验收记录](design/acceptance.md)。发布附件提供 PKG、DMG、ZIP、中文使用说明和 SHA256。
+264 项 Python 回归、95 项原生状态检查、隔离界面及打包引擎验收通过；验证实际 PKG 载荷、权限和临时签名。真实升级单独记录；本轮不启动 72 小时观察，详见[验收记录](design/acceptance.md)。发布附件提供 PKG、DMG、ZIP、中文使用说明和 SHA256。
 
 ## 从源码构建
 

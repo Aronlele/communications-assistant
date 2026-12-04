@@ -48,7 +48,7 @@ struct TaskWizardView: View {
                                 if custom {
                                     Button("从标准提示生成") { model.request("task_template_from_sample", ["text": sample]) { if let value = $0 { template = value.string("prompt_template") } } }
                                     TextEditor(text: $template).font(.body.monospaced()).frame(height: 180).border(.quaternary)
-                                    Text("各保留一个{number}、{minutes}、{keyword}，关键词独占一行；可选{name}，其余文字精确匹配。")
+                                    Text("各保留一个{number}、{minutes}、{keyword}；编号支持1–18位英文字母或数字。关键词独占一行，写成【{keyword}】时仅回复括号内内容；可选{name}，其余文字精确匹配。")
                                 }
                             }
                         }
