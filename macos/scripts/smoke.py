@@ -55,6 +55,12 @@ def main():
             mismatch = command('task_draft_preview', {'draft': {'mode':'fixed','match_text':'提示\n请回复','reply_text':'1'}, 'text':'提示\n请 回复'})
             assert not mismatch['recognized'] and mismatch['line'] == 2 and mismatch['column'] == 2
             assert mismatch['explanation']
+            sample = '通知编号 DN002416\n请在30分钟内回复\n【90】'
+            template = '通知编号 {number}\n请在{minutes}分钟内回复\n【{keyword}】'
+            wrapped = command('task_draft_preview', {'draft': {'prompt_template': template}, 'text': sample})
+            assert wrapped['recognized'] and (wrapped['number'], wrapped['keyword']) == ('DN002416', '90')
+            unchanged = command('task_draft_preview', {'draft': {'prompt_template': template.replace('【{keyword}】', '{keyword}')}, 'text': sample})
+            assert unchanged['recognized'] and unchanged['keyword'] == '【90】'
             assert command('retained_accounts')['rows'] == []
             diagnostics = command("diagnostics")
             assert "identity" not in diagnostics and "keyword" not in diagnostics

@@ -23,7 +23,7 @@ class CheckinPrompt:
 _HEADER = re.compile(r"(?:🔔\s*)?查岗提醒\s*[（(]\s*编号\s*(\d{1,18})\s*[）)]")
 _REQUEST = re.compile(r"(?m)^[ \t]*请在[ \t]*(\d{1,4})[ \t]*分钟内[ \t]*只回复下面的关键词[ \t]*[：:][ \t]*$")
 _FOOTER = re.compile(r"(?m)^[ \t]*回复时限说明[ \t]*[：:][ \t]*$")
-_CONFIRMATION = re.compile(r"编号[ \t]*(\d{1,18})[ \t]*[·•][ \t]*已记录")
+_CONFIRMATION = re.compile(r"编号[ \t]*([A-Za-z\d]{1,18})[ \t]*[·•][ \t]*已记录")
 _STATUSES = {"sending", "sent", "confirmed", "send_unknown", "expired"}
 
 

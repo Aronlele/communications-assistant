@@ -23,6 +23,37 @@ def event(target, text, message_id=1):
 
 
 class TemplateTests(unittest.TestCase):
+    def test_receipt_retains_exact_identifier_and_existing_format(self):
+        from auto_checkin import _confirmation_number
+        for number in ('00176', 'DN002416', 'dn002416'):
+            self.assertEqual(_confirmation_number('✅ 按时响应\n编号 '+number+' · 已记录'), number)
+        for text in ('普通通知\n编号 DN2416 · 已记录',
+                     '✅ 按时响应\n编号 DN-2416 · 已记录',
+                     '✅ 按时响应\n编号 '+'A'*19+' · 已记录',
+                     '✅ 按时响应\n编号 DN2416 · 已记录\n编号 DN2417 · 已记录'):
+            self.assertIsNone(_confirmation_number(text))
+
+    def test_alphanumeric_number_and_explicit_wrapped_keyword(self):
+        template = '通知编号 {number}\n{name}，请在{minutes}分钟内回复\n【{keyword}】'
+        rule = validate_template({'prompt_template': template})
+        text = '通知编号 DN002416\n演示，请在30分钟内回复\n【90】'
+        prompt = parse_reply(text, rule, 1)
+        self.assertEqual((prompt.number, prompt.keyword, prompt.window_minutes), ('DN002416', '90', 30))
+        for number in ('2416', 'dn002416', 'A1', 'A' * 18):
+            self.assertEqual(parse_reply(text.replace('DN002416', number), rule, 1).number, number)
+        for number in ('DN-2416', 'DN_2416', 'A' * 19, 'DN 2416', 'message:1'):
+            self.assertIsNone(parse_reply(text.replace('DN002416', number), rule, 1))
+
+    def test_keyword_wrapping_is_explicit_not_global_stripping(self):
+        base = '编号 {number}\n请在{minutes}分钟内回复\n'
+        text = '编号 DN2416\n请在30分钟内回复\n【90】'
+        self.assertEqual(parse_reply(text, {'prompt_template': base+'{keyword}'}, 1).keyword, '【90】')
+        self.assertEqual(parse_reply(text, {'prompt_template': base+'【{keyword}】'}, 1).keyword, '90')
+        for keyword in ('90', '【】', '【90】额外文字', '【9\n0】', '【'+'x'*101+'】'):
+            self.assertIsNone(parse_reply(text.replace('【90】', keyword), {'prompt_template': base+'【{keyword}】'}, 1))
+        for line in ('前缀{keyword}', '【{keyword}', '{keyword}】', '[{keyword}]'):
+            with self.assertRaises(ValueError): validate_template({'prompt_template': base+line})
+
     def test_user_sample_and_saved_custom_template(self):
         builtin = parse_reply(SAMPLE, {}, 1)
         self.assertEqual((builtin.number, builtin.keyword, builtin.window_minutes), ('00176', '香蕉', 20))
@@ -45,6 +76,50 @@ class TemplateTests(unittest.TestCase):
 
 
 class MultiTaskTests(unittest.IsolatedAsyncioTestCase):
+    async def test_wrapped_keyword_preview_dedup_receipt_and_backup(self):
+        from pathlib import Path
+        from engine.backup import create_backup, inspect_backup, restore_backup
+        self.seed()
+        template = '通知编号 {number}\n请在{minutes}分钟内回复\n【{keyword}】'
+        sample = '通知编号 DN2416\n请在30分钟内回复\n【90】'
+        await self.service.command('task_save', {'id': 'task-two', 'prompt_template': template, 'sample_text': sample})
+        preview = await self.service.command('task_preview', {'id': 'task-two', 'text': sample})
+        self.assertTrue(preview['recognized'])
+        self.assertEqual((preview['number'], preview['keyword']), ('DN2416', '90'))
+        self.send.assert_not_awaited()
+        cfg = self.service.settings()
+        self.assertTrue(cfg['rule']['automatic'])
+        self.assertFalse(task_rule(cfg, 'task-two')['automatic'])
+        task_rule(cfg, 'task-two').update(automatic=True, armed_at=time.time()-10)
+        self.service.store.save_settings(1, cfg)
+        await asyncio.gather(*(self.runner.handle(event(43, sample, 20)) for _ in range(5)))
+        await self.runner.handle(event(43, sample, 21))
+        self.send.assert_awaited_once_with(43, '90')
+        await self.runner.handle(event(43, '✅ 按时响应\n编号 DN2417 · 已记录', 22))
+        self.assertEqual(self.service.store.executions(1)[0]['status'], 'sent')
+        await self.runner.handle(event(42, '✅ 按时响应\n编号 DN2416 · 已记录', 23))
+        self.assertEqual(self.service.store.executions(1)[0]['status'], 'sent')
+        await self.runner.handle(event(43, '✅ 按时响应\n编号 DN2416 · 已记录', 24))
+        self.assertEqual(self.service.store.executions(1)[0]['status'], 'confirmed')
+        await self.runner.handle(event(42, SAMPLE, 25))
+        self.assertEqual(self.send.await_count, 2)
+        with self.service.store.db:
+            self.service.store.db.execute('INSERT INTO accounts VALUES(1,?)', ('合成账号',))
+        with tempfile.TemporaryDirectory() as temporary:
+            backup = Path(temporary)/'business.zip'
+            create_backup(self.folder.name, 1, backup)
+            with tempfile.TemporaryDirectory() as extracted, tempfile.TemporaryDirectory() as restored:
+                manifest = inspect_backup(backup, 1, extracted)
+                store = Store(restored)
+                try:
+                    restore_backup(store, 1, extracted, manifest)
+                    rule = task_rule(store.settings(1), 'task-two')
+                    self.assertEqual((rule['prompt_template'], rule['sample_text']), (template, sample))
+                    self.assertFalse(rule['automatic'])
+                    self.assertEqual(parse_reply(sample, rule, 1).keyword, '90')
+                    self.assertTrue(any(row['number']=='DN2416' and row['status']=='confirmed' for row in store.executions(1)))
+                finally: store.close()
+
     async def asyncSetUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.service = Service(self.folder.name, demo=True)

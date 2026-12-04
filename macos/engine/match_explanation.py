@@ -21,5 +21,5 @@ def explain(text, rule):
         return {'match_reason': 'exact_difference', 'line': line, 'column': column,
                 'explanation': f'第{line}行第{column}列不同：模板为{visible(expected[index:index+1])}，样例为{visible(actual[index:index+1])}。全文匹配仅统一首尾空白及换行格式，其余须一致。'}
     if rule.get('prompt_template'):
-        return {'match_reason': 'extraction_structure', 'explanation': '自定义提取结构未匹配。请核对模板中的固定文字和空行；编号须为1–18位数字，时限为1–1440分钟，关键词须独占一行且不超过100字符。称呼变化需使用{name}。'}
+        return {'match_reason': 'extraction_structure', 'explanation': '自定义提取结构未匹配。请核对模板中的固定文字和空行；编号须为1–18位英文字母或数字，时限为1–1440分钟。关键词须单独占一行且不超过100字符；【{keyword}】仅提取方头括号内内容。称呼变化需使用{name}。'}
     return {'match_reason': 'builtin_structure', 'explanation': '这条消息不符合内置编号查岗格式。请粘贴完整提示；固定内容提示可改用“匹配提示，固定回复”，其他编号结构可在高级选项中使用自定义提取模板。'}

@@ -214,7 +214,7 @@ struct TaskEditorView: View {
                         if custom {
                             Text("提取模板（会保存并用于匹配）").font(.headline)
                             TextEditor(text: $template).font(.body.monospaced()).frame(height: 160).border(.quaternary)
-                            Text("各保留一个 {number}、{minutes}、{keyword}，关键词占位符单独一行；可用一个 {name} 匹配变化的称呼。其余文字、空行和符号须与消息一致。编号保留开头的 0。").font(.caption).foregroundStyle(.secondary)
+                            Text("各保留一个 {number}、{minutes}、{keyword}；编号支持1–18位英文字母或数字并保留开头的0。关键词占位符单独一行，写成【{keyword}】时仅回复括号内内容；可用一个 {name} 匹配变化的称呼。其余文字、空行和符号须与消息一致。").font(.caption).foregroundStyle(.secondary)
                         } else { Text("内置规则允许每条提示中的编号、称呼、关键词和时限变化，无需为“香蕉”单独保存固定回复。").font(.caption).foregroundStyle(.secondary) }
                     } else {
                         Picker("匹配方式", selection: $matchMode) { Text("全文相同").tag("exact"); Text("包含指定文本").tag("contains") }

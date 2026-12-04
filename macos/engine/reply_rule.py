@@ -16,9 +16,9 @@ def compile_prompt_template(text):
         raise ValueError('提取模板需各含一个 {number}、{minutes}、{keyword}；可选一个 {name}')
     if '{' in re.sub(r'\{[^{}]*\}', '', text) or '}' in re.sub(r'\{[^{}]*\}', '', text):
         raise ValueError('模板中的花括号请只用于占位符')
-    if not re.search(r'(?m)^[ \t]*\{keyword\}[ \t]*$', text):
-        raise ValueError('{keyword} 必须单独占一行，以免提取多余内容')
-    parts = {'number': r'(?P<number>\d{1,18})', 'minutes': r'(?P<minutes>\d{1,4})',
+    if not re.search(r'(?m)^[ \t]*(?:\{keyword\}|【\{keyword\}】)[ \t]*$', text):
+        raise ValueError('{keyword} 须单独占一行；如需只回复方头括号内内容，请写成【{keyword}】')
+    parts = {'number': r'(?P<number>[A-Za-z\d]{1,18})', 'minutes': r'(?P<minutes>\d{1,4})',
              'keyword': r'(?P<keyword>[^\r\n]{1,100})', 'name': r'[^\r\n]{1,100}'}
     return re.compile(''.join(parts[part[1:-1]] if part.startswith('{') else re.escape(part)
                               for part in re.split(r'(\{[^{}]*\})', normalized(text))))
