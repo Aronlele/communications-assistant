@@ -4,11 +4,11 @@
 
 原生 macOS Telegram 通讯工作台：多账号同时连接、消息提醒、本地聊天归档，以及用户明确配置的自动回复。
 
-当前发布 **即讯 0.7.1 测试版（构建 20）**：修复自定义提取模板对字母数字编号及带方头括号关键词的兼容。可通过 `【{keyword}】` 明确只提取括号内回复，普通占位符仍保留原行为。保留多账号、多任务、提醒、归档及发送账本，数据库仍为 schema 5。264 项 Python、95 项原生检查和打包引擎验收通过；本机升级恢复另见[验收记录](design/acceptance.md)。不启动 72 小时观察，长期稳定性未验证。源码：[Aronlele/communications-assistant](https://github.com/Aronlele/communications-assistant)。下载：[0.7.1 测试版](https://github.com/Aronlele/communications-assistant/releases/tag/v0.7.1)。展示页：[在线查看](https://aronlele.github.io/communications-assistant/)，源码位于 `docs/`；见[发布说明](RELEASING.md)。公开下载无需 GitHub 登录。
+本次版本 **即讯 0.7.2 测试版（构建21）**：为业务编号固定或重复的提示增加按来源消息去重；同一条消息只尝试一次，未知结果不重试，重复编号回执不推断登记成功。旧任务默认行为保留，可单独选择新方式。276项Python、97项原生检查和GitHub CI通过；真实升级与任务恢复结果见[验收记录](design/acceptance.md)。不启动72小时观察，长期稳定性未验证。源码：[Aronlele/communications-assistant](https://github.com/Aronlele/communications-assistant)。下载：[0.7.2测试版](https://github.com/Aronlele/communications-assistant/releases/tag/v0.7.2)。展示页：[在线查看](https://aronlele.github.io/communications-assistant/)，源码位于`docs/`；见[发布说明](RELEASING.md)。公开下载无需GitHub登录。
 
 ## 安装与使用
 
-源码中的 **0.7.2 候选（构建21，尚未发布）** 为编号复用场景增加可选的“按来源消息去重”。默认规则不变，同一来源消息不重复，重复编号回执不推断为登记成功。修复与独立验收见[候选说明](design/message-dedup-0.7.2.md)。公开下载继续指向0.7.1，完成评审和CI发行构建后再更新，不直接替换工作版。
+编号复用场景在“任务管理 → 编辑任务 → 从提示提取关键词”选择“编号会重复（按来源消息去重）”，保存、验证样例并确认开启。详见[修复说明](design/message-dedup-0.7.2.md)。升级通过GitHub Release和应用内检查更新，先保存回退备份，再由系统安装器替换应用。
 
 推荐从 Releases 下载 Apple Silicon 的 **PKG 安装向导**，双击后按“继续 → 安装”完成安装，再从“应用程序”打开“即讯”。系统可能要求管理员验证。安装器只替换应用，保留原有账号、归档、规则与账本；升级前请退出正在运行的应用。DMG/ZIP 保留为备用。为原位升级，磁盘路径仍为 `/Applications/通讯助手.app`，资料目录及应用标识沿用旧值；界面和系统展示名为“即讯”。
 
