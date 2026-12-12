@@ -41,6 +41,8 @@ jobs:
           umask 077
           trap 'rm -f "$config"' EXIT
           printf '%s' "$API_CONFIGURATION_JSON" > "$config"
+          # Keep the input file private while building a publicly readable app payload.
+          umask 022
           TGA_API_CONFIG="$config" TGA_RELEASE=1 bash macos/scripts/build.sh
       - run: python3 macos/scripts/smoke.py output/macos/通讯助手.app/Contents/Resources/Engine/tgengine
       - run: codesign --verify --deep --strict output/macos/通讯助手.app
