@@ -10,6 +10,7 @@ struct TaskWizardView: View {
     @ViewState private var allowUser = false
     @ViewState private var sample = ""
     @ViewState private var mode = "fixed"
+    @ViewState private var dedupeByMessage = false
     @ViewState private var reply = "1"
     @ViewState private var minutes = 5
     @ViewState private var custom = false
@@ -18,7 +19,7 @@ struct TaskWizardView: View {
     @ViewState private var validatedDraft = ""
     let titles = ["选择对象", "粘贴提示", "设置回复", "验证与保存"]
     var draft: Object { ["mode": mode, "match_text": sample, "match_mode": "exact", "reply_text": reply,
-                        "valid_minutes": minutes, "prompt_template": custom && mode == "keyword" ? template : "", "sample_text": sample] }
+                        "valid_minutes": minutes, "prompt_template": custom && mode == "keyword" ? template : "", "sample_text": sample, "dedupe_by_message": dedupeByMessage] }
     var fingerprint: String { String(data: (try? JSONSerialization.data(withJSONObject: draft, options: [.sortedKeys])) ?? Data(), encoding: .utf8) ?? "" }
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -42,6 +43,8 @@ struct TaskWizardView: View {
                             Stepper("本地有效期：\(minutes)分钟", value: $minutes, in: 1...1440)
                             Text("使用全文匹配。没有可靠关联的回执时，只能确认发送，不能确认登记。")
                         } else {
+                            Toggle("编号会重复（按来源消息去重）", isOn: $dedupeByMessage)
+                            Text(dedupeByMessage ? "每条有效新消息独立处理，同一消息只尝试一次；重复编号的回执无法可靠关联，发送后需人工核对登记。" : "默认同一编号只尝试一次；仅在确认对方会复用编号时开启。")
                             Text("内置格式支持变化的编号、称呼、分钟数和关键词；不会把当前样例中的词保存为固定回复。")
                             DisclosureGroup("高级：自定义提取结构") {
                                 Toggle("使用自定义提取模板", isOn: $custom)

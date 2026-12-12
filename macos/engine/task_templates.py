@@ -6,7 +6,7 @@ from engine.store import DEFAULTS
 from engine.match_explanation import explain
 
 FIELDS = ('name', 'mode', 'match_text', 'match_mode', 'reply_text', 'valid_minutes', 'prompt_template',
-          'sample_text', 'sample_cases', 'priority', 'sending_limited', 'sending_weekly', 'sending_timezone')
+          'sample_text', 'sample_cases', 'priority', 'sending_limited', 'sending_weekly', 'sending_timezone', 'dedupe_by_message')
 
 
 def validate_cases(cases):

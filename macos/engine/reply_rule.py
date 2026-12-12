@@ -45,6 +45,9 @@ def validate_template(value):
     reply = value.get('reply_text', '1')
     match_mode = value.get('match_mode', 'exact')
     minutes = value.get('valid_minutes', 5)
+    dedupe_by_message = value.get('dedupe_by_message', False)
+    if type(dedupe_by_message) is not bool:
+        raise ValueError('按来源消息去重开关格式无效')
     prompt_template = value.get('prompt_template', '')
     sample = value.get('sample_text', '')
     for text in (prompt_template, sample):
@@ -64,7 +67,7 @@ def validate_template(value):
     if mode == 'fixed' and not match:
         raise ValueError('请填写需要匹配的提示文本')
     return {'mode': mode, 'match_text': match, 'match_mode': match_mode,
-            'reply_text': reply, 'valid_minutes': minutes,
+            'reply_text': reply, 'valid_minutes': minutes, 'dedupe_by_message': dedupe_by_message,
             'prompt_template': normalized(prompt_template), 'sample_text': sample}
 
 

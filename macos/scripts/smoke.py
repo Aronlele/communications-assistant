@@ -101,6 +101,13 @@ def main():
             first_id = first['saved_task_id']
             preview = command('task_preview', {'id': first_id, 'text': prompt})
             assert preview['recognized'] and preview['number'] == '12' and preview['keyword'] == '完成'
+            assert not preview['dedupe_by_message']
+            command('task_save', {'id': first_id, 'dedupe_by_message': True})
+            preview = command('task_preview', {'id': first_id, 'text': prompt})
+            assert preview['recognized'] and preview['dedupe_by_message']
+            portable_keyword = command('task_template_export', {'id': first_id})
+            imported_keyword = command('task_template_import', {'document': portable_keyword})
+            assert imported_keyword['dedupe_by_message'] and not imported_keyword['automatic']
             second = command('task_save', {'id': 'new', 'name': '固定回复演示任务', 'target': '1002',
                                             **template, 'sample_text': template['match_text']})
             second_id = second['saved_task_id']

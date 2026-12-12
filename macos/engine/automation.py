@@ -88,23 +88,27 @@ class Automation:
                 await self.activity("skipped", f"编号 {prompt.number} 未发送：早于启用时间或超过期限")
                 return
             begun = time.monotonic()
-            if not self.store.reserve(self.account, target, prompt, message.id, timestamp, rule['id'], rule['name']):
-                remember('skipped', '该编号已尝试过，避免重复发送')
+            fixed = rule.get('mode', 'keyword') == 'fixed'
+            by_message = not fixed and rule.get('dedupe_by_message', False)
+            # 编号会复用时保留每条来源消息的独立账本；原编号仍用于展示和识别歧义回执。
+            execution_key = f'event:{prompt.number}:{message.id}' if by_message else prompt.number
+            if not self.store.reserve(self.account, target, prompt, message.id, timestamp, rule['id'], rule['name'], execution_key):
+                remember('skipped', '该来源消息已尝试过，避免重复发送' if fixed or by_message else '该编号或来源消息已尝试过，避免重复发送')
                 return
             remember('sending')
             remaining -= time.monotonic() - begun
             if remaining <= 0:
-                self.store.execution_status(self.account, target, prompt.number, "expired")
+                self.store.execution_status(self.account, target, execution_key, "expired")
                 remember('skipped', '处理期间已超过期限')
                 return
             try:
                 sent = await asyncio.wait_for(self.send(target, prompt.keyword), min(30, remaining))
             except (Exception, asyncio.CancelledError):
-                self.store.execution_status(self.account, target, prompt.number, "send_unknown")
+                self.store.execution_status(self.account, target, execution_key, "send_unknown")
                 remember('send_unknown', '发送结果待核对，不自动重试')
                 await self.activity("attention", f"编号 {prompt.number} 发送结果待核对，不会自动重试")
                 return
-            fixed = rule.get('mode', 'keyword') == 'fixed'
-            self.store.execution_status(self.account, target, prompt.number, "sent_unverified" if fixed else "sent", getattr(sent, "id", None))
+            self.store.execution_status(self.account, target, execution_key, "sent_unverified" if fixed or by_message else "sent", getattr(sent, "id", None))
             remember('sent')
-            await self.activity("sent", f"消息 {message.id} 已发送固定回复，登记未核实" if fixed else f"编号 {prompt.number} 已发送，等待登记确认")
+            await self.activity("sent", f"消息 {message.id} 已发送固定回复，登记未核实" if fixed else
+                                (f"编号 {prompt.number} · 消息 {message.id} 已发送，编号可能复用，登记未核实" if by_message else f"编号 {prompt.number} 已发送，等待登记确认"))
