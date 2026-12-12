@@ -9,7 +9,9 @@ func taskStatus(_ value: String) -> String {
 }
 
 func taskReference(_ value: String) -> String {
-    value.hasPrefix("message:") ? "消息 \(value.dropFirst(8))" : "编号 \(value)"
+    let parts = value.split(separator: ":")
+    if parts.count == 3 && parts[0] == "event" { return "编号 \(parts[1]) · 消息 \(parts[2])" }
+    return value.hasPrefix("message:") ? "消息 \(value.dropFirst(8))" : "编号 \(value)"
 }
 
 struct TaskEditorItem: Identifiable {
@@ -76,7 +78,7 @@ struct AutomationView: View {
                                               "confirmed_target": Int64(rule.number("target")), "revision": rule.string("revision")])
             }
         } message: { rule in
-            Text("账号：\(model.accountName)\n任务：\(rule.string("name"))\n对象：\(rule.string("title"))（\(String(Int64(rule.number("target"))))）\n\(rule.string("mode") == "fixed" ? "匹配后固定回复：" + rule.string("reply_text") : "提取新提示中的精确关键词")\n只处理启用后的有效新消息；发送结果不明时不重试。")
+            Text("账号：\(model.accountName)\n任务：\(rule.string("name"))\n对象：\(rule.string("title"))（\(String(Int64(rule.number("target"))))）\n\(rule.string("mode") == "fixed" ? "匹配后固定回复：" + rule.string("reply_text") : (rule.bool("dedupe_by_message") ? "提取关键词；每条来源消息独立处理，编号可重复，登记需人工核对" : "提取新提示中的精确关键词；同一编号只尝试一次"))\n只处理启用后的有效新消息；发送结果不明时不重试。")
         }
         .alert("删除任务", isPresented: $showDelete, presenting: deleting) { rule in
             Button("取消", role: .cancel) { }
@@ -96,6 +98,9 @@ struct AutomationView: View {
                     .foregroundStyle(rule.bool("automatic") ? Color.accentColor : .secondary)
             }
             Text(rule.string("mode") == "fixed" ? "\(rule.string("match_mode") == "exact" ? "全文相同" : "包含文本") → 回复“\(rule.string("reply_text"))” · 有效期 \(Int(rule.number("valid_minutes"))) 分钟" : rule.string("prompt_template").isEmpty ? "内置查岗模板 → 提取编号、关键词和时限" : "自定义提取模板 → 提取编号、关键词和时限").font(.callout)
+            if rule.string("mode") == "keyword" {
+                Text(rule.bool("dedupe_by_message") ? "按来源消息去重 · 编号可重复 · 登记需人工核对" : "按编号去重 · 同一编号只尝试一次").font(.caption).foregroundStyle(.secondary)
+            }
             Text("优先级 \(Int(rule.number("priority"))) · \(rule.bool("sending_limited") ? "按指定时段发送" : "不限发送时段")").font(.caption).foregroundStyle(.secondary)
             if let conflicts = rule["conflicts"] as? [String], !conflicts.isEmpty {
                 Label("同一对象还有：" + conflicts.joined(separator: "、") + "。如同时匹配，只执行优先任务。", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
@@ -162,7 +167,7 @@ struct AutomationView: View {
 struct PreviewResult: View {
     let value: Object
     var body: some View {
-        Text(value.bool("recognized") ? "匹配成功 · \(taskReference(value.string("number"))) · 将回复“\(value.string("keyword"))” · \(Int(value.number("window_minutes"))) 分钟内有效\(value.string("reply_mode") == "fixed" ? " · 登记未核实" : "")" : "未匹配，不会按此样例自动回复。\(value.string("explanation"))")
+        Text(value.bool("recognized") ? "匹配成功 · \(taskReference(value.string("number"))) · 将回复“\(value.string("keyword"))” · \(Int(value.number("window_minutes"))) 分钟内有效\(value.string("reply_mode") == "fixed" || value.bool("dedupe_by_message") ? " · 登记需人工核对" : "")" : "未匹配，不会按此样例自动回复。\(value.string("explanation"))")
             .textSelection(.enabled).foregroundStyle(value.bool("recognized") ? Color.accentColor : .orange)
     }
 }
@@ -174,6 +179,7 @@ struct TaskEditorView: View {
     @ViewState private var name = "回复任务"
     @ViewState private var target = ""
     @ViewState private var mode = "keyword"
+    @ViewState private var dedupeByMessage = false
     @ViewState private var matchMode = "exact"
     @ViewState private var matchText = ""
     @ViewState private var reply = "1"
@@ -192,7 +198,7 @@ struct TaskEditorView: View {
     @ViewState private var suite: Object = [:]
     @ViewState private var suiteFingerprint = ""
     var draft: Object { ["mode": mode, "match_mode": matchMode, "match_text": matchText, "reply_text": reply,
-                        "valid_minutes": minutes, "prompt_template": custom ? template : "", "sample_text": sample, "sample_cases": cases.map { $0.object }] }
+                        "valid_minutes": minutes, "prompt_template": custom ? template : "", "sample_text": sample, "sample_cases": cases.map { $0.object }, "dedupe_by_message": dedupeByMessage] }
     var fingerprint: String { (try? String(data: JSONSerialization.data(withJSONObject: draft, options: [.sortedKeys]), encoding: .utf8)) ?? "" }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -210,6 +216,8 @@ struct TaskEditorView: View {
                         Text("匹配提示，固定回复").tag("fixed")
                     }
                     if mode == "keyword" {
+                        Toggle("编号会重复（按来源消息去重）", isOn: $dedupeByMessage)
+                        Text(dedupeByMessage ? "每条有效新消息独立处理，同一消息只尝试一次。仅凭重复编号无法关联回执，发送后需到原会话核对登记；不会补发旧消息。" : "默认同一编号只尝试一次；仅在确认对方会复用编号时开启此选项。").font(.caption).foregroundStyle(.secondary)
                         Toggle("自定义提取模板", isOn: $custom)
                         if custom {
                             Text("提取模板（会保存并用于匹配）").font(.headline)
@@ -282,6 +290,7 @@ struct TaskEditorView: View {
         guard initial.count > 1 else { return }
         name = initial.string("name"); target = initial.number("target") > 0 ? String(Int64(initial.number("target"))) : ""
         mode = initial.string("mode"); matchMode = initial.string("match_mode"); matchText = initial.string("match_text")
+        dedupeByMessage = initial.bool("dedupe_by_message")
         reply = initial.string("reply_text"); minutes = Int(initial.number("valid_minutes"))
         template = initial.string("prompt_template"); custom = !template.isEmpty
         cases = initial.rows("sample_cases").map { TaskSampleCase(text: $0.string("text"), shouldMatch: $0.bool("should_match"), expectedReply: $0.string("expected_reply")) }

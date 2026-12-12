@@ -8,6 +8,8 @@ struct ProductProbe {
         NSApplication.shared.setActivationPolicy(.prohibited)
         var count = 0
         func check(_ value: Bool, _ name: String) { count += 1; if !value { print("FAIL: " + name); exit(1) } }
+        check(taskReference("event:QA0007:101") == "编号 QA0007 · 消息 101", "重复编号显示来源消息")
+        check(taskReference("message:101") == "消息 101" && taskReference("QA0007") == "编号 QA0007", "原有结果编号显示兼容")
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try! FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }

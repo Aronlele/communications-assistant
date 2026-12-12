@@ -68,7 +68,7 @@ async def command(service, method, args):
         text = args.get('text', '')
         validate_template(dict(draft, sample_text=text))
         prompt = parse_reply(text, draft, 1)
-        return {'recognized': bool(prompt), 'reply_mode': draft['mode'], **explain(text, draft), **(vars(prompt) if prompt else {})}
+        return {'recognized': bool(prompt), 'reply_mode': draft['mode'], 'dedupe_by_message': draft['dedupe_by_message'], **explain(text, draft), **(vars(prompt) if prompt else {})}
     if method == 'task_results':
         status = args.get('status', '')
         if status not in ('', 'attention', 'sending', 'sent', 'sent_unverified', 'confirmed', 'send_unknown', 'expired', 'skipped', 'reminder'):
@@ -91,7 +91,7 @@ async def command(service, method, args):
         name = args.get('name', old.get('name', '回复任务'))
         if not isinstance(name, str) or not 1 <= len(name.strip()) <= 60 or any(unicodedata.category(c).startswith('C') for c in name):
             raise ValueError('任务名称需为 1–60 个字符的单行文本')
-        template = validate_template(dict(old, **{key: args[key] for key in ('mode', 'match_text', 'match_mode', 'reply_text', 'valid_minutes', 'prompt_template', 'sample_text') if key in args}))
+        template = validate_template(dict(old, **{key: args[key] for key in ('mode', 'match_text', 'match_mode', 'reply_text', 'valid_minutes', 'prompt_template', 'sample_text', 'dedupe_by_message') if key in args}))
         weekly, zone = args.get('sending_weekly', old['sending_weekly']), args.get('sending_timezone', old['sending_timezone'])
         validate(weekly, zone)
         priority = args.get('priority', old.get('priority', 0))
@@ -151,7 +151,7 @@ async def command(service, method, args):
             rule.update(sample_text=text, preview_validated=bool(prompt) and (suite is None or suite['passed']))
             service.store.save_settings(service.account, cfg)
             await service.publish()
-            return {'recognized': bool(prompt), 'suite_passed': suite['passed'] if suite else True, 'reply_mode': rule['mode'], **explain(text, rule), **(vars(prompt) if prompt else {})}
+            return {'recognized': bool(prompt), 'suite_passed': suite['passed'] if suite else True, 'reply_mode': rule['mode'], 'dedupe_by_message': rule.get('dedupe_by_message', False), **explain(text, rule), **(vars(prompt) if prompt else {})}
         if method == 'task_delete':
             if args.get('confirmed_id') != identifier:
                 raise ValueError('请确认要删除的任务')

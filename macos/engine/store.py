@@ -16,7 +16,7 @@ DEFAULTS = {
     "tasks": [], "resume_tasks": [], "setup_completed": False,
     "rule": {"target": 0, "title": "", "automatic": False, "armed_at": 0,
              "name": "原有回复任务", "priority": 0, "prompt_template": "", "sample_text": "", "sample_cases": [],
-             "preview_validated": False, "allow_user_test": False,
+             "preview_validated": False, "allow_user_test": False, "dedupe_by_message": False,
              "mode": "keyword", "match_text": "", "match_mode": "exact", "reply_text": "1", "valid_minutes": 5,
              "sending_limited": False, "sending_weekly": [[] for _ in range(7)], "sending_timezone": "Asia/Shanghai"},
 }
@@ -245,11 +245,11 @@ class Store:
             f"WHERE {where} ORDER BY m.date DESC,m.id DESC LIMIT ? OFFSET ?", [*args, limit, offset])
         return {"count": count, "messages": [dict(r) for r in rows]}
 
-    def reserve(self, account, target, prompt, message_id, date, task_id='legacy', task_name='原有回复任务'):
+    def reserve(self, account, target, prompt, message_id, date, task_id='legacy', task_name='原有回复任务', execution_key=None):
         with self.db:
             result = self.db.execute("INSERT OR IGNORE INTO executions(account,target,number,status,keyword,prompt,date,updated,sent_id,deadline,task_id,task_name) SELECT ?,?,?,?,?,?,?,?,NULL,?,?,? "
                                      "WHERE NOT EXISTS(SELECT 1 FROM executions WHERE account=? AND target=? AND prompt=? AND prompt>0)",
-                                     (account, target, prompt.number, "sending", prompt.keyword,
+                                     (account, target, execution_key or prompt.number, "sending", prompt.keyword,
                                       message_id, date, time.time(), date + prompt.window_minutes * 60, task_id, task_name,
                                       account, target, message_id))
         if result.rowcount: self.results_revision += 1
@@ -264,11 +264,13 @@ class Store:
         if result.rowcount: self.results_revision += 1
 
     def confirm(self, account, target, number):
+        # 同编号已有按消息执行记录时，仅编号回执无法区分新旧轮次，不能确认旧执行。
         with self.db:
             result = self.db.execute("UPDATE executions SET status='confirmed',updated=? "
                                     "WHERE account=? AND target=? AND number=? "
-                                    "AND status IN ('sending','sent','send_unknown')",
-                                    (time.time(), account, target, number))
+                                    "AND status IN ('sending','sent','send_unknown') "
+                                    "AND NOT EXISTS(SELECT 1 FROM executions WHERE account=? AND target=? AND number GLOB ?)",
+                                    (time.time(), account, target, number, account, target, f'event:{number}:*'))
         if result.rowcount: self.results_revision += 1
         return result.rowcount > 0
 
